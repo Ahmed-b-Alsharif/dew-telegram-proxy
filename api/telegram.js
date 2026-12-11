@@ -75,36 +75,6 @@ function buildOrderMessages(order) {
   const phone = safeText(c.phone || "Not provided", 40);
   const customerName = escapeHtml((safeText(c.first) + " " + safeText(c.last)).trim() || "Not provided");
 
-  const summary = [
-    "<b>🛍️ DEW — NEW ORDER</b>",
-    "<b>" + escapeHtml(order.number) + "</b>  ·  " + escapeHtml(formatOrderDate(order.date)),
-    "Status: " + escapeHtml(orderStatus),
-    "Payment: " + escapeHtml(paymentLabel) + " — " + escapeHtml(paymentStatus),
-    "",
-    "<b>👤 CUSTOMER</b>",
-    customerName,
-    "Phone: <code>" + escapeHtml(phone) + "</code>",
-    ...(whatsapp && whatsapp !== phone ? ["WhatsApp: <code>" + escapeHtml(whatsapp) + "</code>"] : []),
-    "Area: " + area,
-    "Address: " + address,
-    ...(customerNote ? ["Note: " + escapeHtml(customerNote)] : []),
-    "",
-    "<b>🛒 ITEMS (" + order.lines.length + ")</b>",
-    ...items,
-    "",
-    "<b>💰 PAYMENT SUMMARY</b>",
-    ...(productSaleDiscount > 0 ? ["Products before sale: " + money(originalItemsTotal), "Product savings: −" + money(productSaleDiscount)] : []),
-    "Products subtotal: " + money(itemsTotal),
-    ...(orderDiscount > 0 ? [escapeHtml(offerLabel) + ": −" + money(orderDiscount)] : []),
-    ...(offerTitle ? ["Offer: " + escapeHtml(offerTitle)] : []),
-    ...(promoCode ? ["Code: <code>" + escapeHtml(promoCode) + "</code>"] : []),
-    ...(shippingDiscount > 0
-      ? ["Delivery: " + money(deliveryBeforeDiscount) + " → " + money(deliveryCharged) + " (saved " + money(shippingDiscount) + ")"]
-      : ["Delivery: " + money(deliveryCharged)]),
-    ...(totalSavings > 0 ? ["Total savings: −" + money(totalSavings)] : []),
-    "<b>✅ TOTAL TO COLLECT: " + money(order.total) + "</b>"
-  ].join("\n");
-
   // Keep the order summary intact; split only unusually long item lists into readable follow-up messages.
   const header = [
     "<b>🛍️ DEW — NEW ORDER</b>",
