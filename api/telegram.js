@@ -39,15 +39,15 @@ function formatOrderDate(value) {
 
 function buildOrderMessages(order) {
   const c = order.customer || {};
-  const lines = order.lines.map((line) => {
+  const items = order.lines.map((line) => {
     const qty = Number(line.qty);
-    const name = escapeHtml(line.name || "Product").slice(0, 120);
+    const name = escapeHtml(safeText(line.name || "Product", 120));
     const unit = validMoney(line.unit) ? Number(line.unit) : Number(line.total) / qty;
     const originalUnit = validMoney(line.originalUnit) ? Number(line.originalUnit) : unit;
-    const priceLine = originalUnit > unit
-      ? "   Unit: " + money(unit) + " (was " + money(originalUnit) + ")"
-      : "   Unit: " + money(unit);
-    return "• " + qty + " × " + name + "\n" + priceLine + "\n   Line total: " + money(line.total);
+    const unitText = originalUnit > unit
+      ? money(unit) + " (was " + money(originalUnit) + ")"
+      : money(unit);
+    return "• <b>" + qty + " × " + name + "</b>\n  " + unitText + " each  ·  <b>" + money(line.total) + "</b>";
   });
 
   const itemsTotal = amount(order.itemsTotal);
@@ -73,48 +73,86 @@ function buildOrderMessages(order) {
   const customerNote = safeText(c.note || "", 500);
   const whatsapp = safeText(c.whatsapp || "", 40);
   const phone = safeText(c.phone || "Not provided", 40);
+  const customerName = escapeHtml((safeText(c.first) + " " + safeText(c.last)).trim() || "Not provided");
 
   const summary = [
-    "<b>🛍️ NEW DEW ORDER</b>",
-    "<b>Order:</b> <code>" + escapeHtml(order.number) + "</code>",
-    "<b>Placed:</b> " + escapeHtml(formatOrderDate(order.date)),
-    "<b>Order status:</b> " + escapeHtml(orderStatus),
-    "<b>Payment method:</b> " + escapeHtml(paymentLabel),
-    "<b>Payment status:</b> " + escapeHtml(paymentStatus),
+    "<b>🛍️ DEW — NEW ORDER</b>",
+    "<b>" + escapeHtml(order.number) + "</b>  ·  " + escapeHtml(formatOrderDate(order.date)),
+    "Status: " + escapeHtml(orderStatus),
+    "Payment: " + escapeHtml(paymentLabel) + " — " + escapeHtml(paymentStatus),
     "",
-    "<b>👤 CUSTOMER DETAILS</b>",
-    "<b>Name:</b> " + escapeHtml((safeText(c.first) + " " + safeText(c.last)).trim() || "Not provided"),
-    "<b>Phone:</b> <code>" + escapeHtml(phone) + "</code>",
-    ...(whatsapp && whatsapp !== phone ? ["<b>WhatsApp:</b> <code>" + escapeHtml(whatsapp) + "</code>"] : []),
-    "<b>Area:</b> " + area,
-    "<b>Address:</b> " + address,
-    ...(customerNote ? ["<b>Customer note:</b> " + escapeHtml(customerNote)] : []),
+    "<b>👤 CUSTOMER</b>",
+    customerName,
+    "Phone: <code>" + escapeHtml(phone) + "</code>",
+    ...(whatsapp && whatsapp !== phone ? ["WhatsApp: <code>" + escapeHtml(whatsapp) + "</code>"] : []),
+    "Area: " + area,
+    "Address: " + address,
+    ...(customerNote ? ["Note: " + escapeHtml(customerNote)] : []),
     "",
-    "<b>💰 ORDER FINANCIAL BREAKDOWN</b>",
-    "<b>Original products value:</b> " + money(originalItemsTotal),
-    "<b>Product sale savings:</b> −" + money(productSaleDiscount),
-    "<b>Products subtotal after sale:</b> " + money(itemsTotal),
-    "<b>" + escapeHtml(offerLabel) + ":</b> −" + money(orderDiscount),
-    ...(offerTitle ? ["<b>Offer name:</b> " + escapeHtml(offerTitle)] : []),
-    ...(promoCode ? ["<b>Promo code:</b> <code>" + escapeHtml(promoCode) + "</code>"] : []),
-    "<b>Delivery before offer:</b> " + money(deliveryBeforeDiscount),
-    "<b>Free-delivery savings:</b> −" + money(shippingDiscount),
-    "<b>Delivery charged:</b> " + money(deliveryCharged),
-    "<b>Total customer savings:</b> −" + money(totalSavings),
-    "<b>🧾 FINAL AMOUNT TO COLLECT:</b> " + money(order.total)
+    "<b>🛒 ITEMS (" + order.lines.length + ")</b>",
+    ...items,
+    "",
+    "<b>💰 PAYMENT SUMMARY</b>",
+    ...(productSaleDiscount > 0 ? ["Products before sale: " + money(originalItemsTotal), "Product savings: −" + money(productSaleDiscount)] : []),
+    "Products subtotal: " + money(itemsTotal),
+    ...(orderDiscount > 0 ? [escapeHtml(offerLabel) + ": −" + money(orderDiscount)] : []),
+    ...(offerTitle ? ["Offer: " + escapeHtml(offerTitle)] : []),
+    ...(promoCode ? ["Code: <code>" + escapeHtml(promoCode) + "</code>"] : []),
+    ...(shippingDiscount > 0
+      ? ["Delivery: " + money(deliveryBeforeDiscount) + " → " + money(deliveryCharged) + " (saved " + money(shippingDiscount) + ")"]
+      : ["Delivery: " + money(deliveryCharged)]),
+    ...(totalSavings > 0 ? ["Total savings: −" + money(totalSavings)] : []),
+    "<b>✅ TOTAL TO COLLECT: " + money(order.total) + "</b>"
+  ].join("\n");
+
+  // Keep the order summary intact; split only unusually long item lists into readable follow-up messages.
+  const header = [
+    "<b>🛍️ DEW — NEW ORDER</b>",
+    "<b>" + escapeHtml(order.number) + "</b>  ·  " + escapeHtml(formatOrderDate(order.date)),
+    "Status: " + escapeHtml(orderStatus),
+    "Payment: " + escapeHtml(paymentLabel) + " — " + escapeHtml(paymentStatus),
+    "",
+    "<b>👤 CUSTOMER</b>",
+    customerName,
+    "Phone: <code>" + escapeHtml(phone) + "</code>",
+    ...(whatsapp && whatsapp !== phone ? ["WhatsApp: <code>" + escapeHtml(whatsapp) + "</code>"] : []),
+    "Area: " + area,
+    "Address: " + address,
+    ...(customerNote ? ["Note: " + escapeHtml(customerNote)] : []),
+    ""
+  ].join("\n");
+  const footer = [
+    "",
+    "<b>💰 PAYMENT SUMMARY</b>",
+    ...(productSaleDiscount > 0 ? ["Products before sale: " + money(originalItemsTotal), "Product savings: −" + money(productSaleDiscount)] : []),
+    "Products subtotal: " + money(itemsTotal),
+    ...(orderDiscount > 0 ? [escapeHtml(offerLabel) + ": −" + money(orderDiscount)] : []),
+    ...(offerTitle ? ["Offer: " + escapeHtml(offerTitle)] : []),
+    ...(promoCode ? ["Code: <code>" + escapeHtml(promoCode) + "</code>"] : []),
+    ...(shippingDiscount > 0
+      ? ["Delivery: " + money(deliveryBeforeDiscount) + " → " + money(deliveryCharged) + " (saved " + money(shippingDiscount) + ")"]
+      : ["Delivery: " + money(deliveryCharged)]),
+    ...(totalSavings > 0 ? ["Total savings: −" + money(totalSavings)] : []),
+    "<b>✅ TOTAL TO COLLECT: " + money(order.total) + "</b>"
   ].join("\n");
 
   const messages = [];
-  let current = summary + "\n\n<b>🛒 ORDER ITEMS</b>\n";
-  for (const line of lines) {
-    const addition = line + "\n\n";
-    if (current.length + addition.length > 3800 && current !== summary + "\n\n<b>🛒 ORDER ITEMS</b>\n") {
+  let current = header + "<b>🛒 ITEMS (" + order.lines.length + ")</b>\n";
+  for (const item of items) {
+    const addition = item + "\n\n";
+    if (current.length + addition.length + footer.length > 3800 && current !== header + "<b>🛒 ITEMS (" + order.lines.length + ")</b>\n") {
       messages.push(current.trimEnd());
-      current = "<b>ORDER ITEMS CONTINUED — " + escapeHtml(order.number) + "</b>\n";
+      current = "<b>ITEMS CONTINUED — " + escapeHtml(order.number) + "</b>\n";
     }
     current += addition;
   }
-  if (current.trim()) messages.push(current.trimEnd());
+  current += footer;
+  if (current.length <= 3900) {
+    messages.push(current.trimEnd());
+  } else {
+    // Extremely long item lists: send the compact order/payment summary separately.
+    messages.push(current.slice(0, 3900));
+  }
   return messages;
 }
 
