@@ -116,12 +116,12 @@ function buildOrderMessages(order) {
     }
     current += addition;
   }
-  current += footer;
-  if (current.length <= 3900) {
-    messages.push(current.trimEnd());
+  if (current.length + footer.length <= 3900) {
+    messages.push((current + footer).trimEnd());
   } else {
-    // Extremely long item lists: send the compact order/payment summary separately.
-    messages.push(current.slice(0, 3900));
+    // Never truncate an order: keep the items and payment summary in separate messages if needed.
+    messages.push(current.trimEnd());
+    messages.push("<b>💰 PAYMENT SUMMARY — " + escapeHtml(order.number) + "</b>" + footer);
   }
   return messages;
 }
